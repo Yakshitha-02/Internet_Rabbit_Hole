@@ -3,13 +3,17 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Internet Rabbit Hole API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: explore
+    description: Topic exploration and AI graph generation
+  - name: maps
+    description: Saved knowledge maps
 paths:
   /healthz:
     get:
@@ -24,6 +28,190 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /explore:
+    post:
+      operationId: exploreTopic
+      tags: [explore]
+      summary: Explore a topic
+      description: Generate AI-powered topic node with related nodes for the knowledge graph
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExploreInput"
+      responses:
+        "200":
+          description: Topic graph data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopicGraph"
+
+  /explore/expand:
+    post:
+      operationId: expandNode
+      tags: [explore]
+      summary: Expand a node
+      description: Generate additional related nodes for a specific node
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpandNodeInput"
+      responses:
+        "200":
+          description: Additional related nodes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopicGraph"
+
+  /explore/random:
+    get:
+      operationId: getRandomTopic
+      tags: [explore]
+      summary: Get random topic
+      description: Returns a random interesting topic for the Surprise Me feature
+      responses:
+        "200":
+          description: Random topic
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RandomTopic"
+
+  /explore/learning-path:
+    post:
+      operationId: generateLearningPath
+      tags: [explore]
+      summary: Generate learning path
+      description: Generate a structured beginner-to-expert learning path for a topic
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LearningPathInput"
+      responses:
+        "200":
+          description: Learning path
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningPath"
+
+  /maps:
+    get:
+      operationId: listMaps
+      tags: [maps]
+      summary: List saved maps
+      description: Returns all saved knowledge maps
+      responses:
+        "200":
+          description: List of saved maps
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SavedMap"
+    post:
+      operationId: saveMap
+      tags: [maps]
+      summary: Save a knowledge map
+      description: Save the current explored map for later
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveMapInput"
+      responses:
+        "201":
+          description: Saved map
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedMap"
+
+  /maps/{id}:
+    get:
+      operationId: getMap
+      tags: [maps]
+      summary: Get a saved map
+      description: Returns a specific saved map by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Saved map
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedMap"
+        "404":
+          description: Map not found
+    delete:
+      operationId: deleteMap
+      tags: [maps]
+      summary: Delete a saved map
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /maps/{id}/share:
+    post:
+      operationId: shareMap
+      tags: [maps]
+      summary: Generate share link for a map
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Share token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShareToken"
+
+  /maps/shared/{token}:
+    get:
+      operationId: getSharedMap
+      tags: [maps]
+      summary: Get a map by share token
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Shared map
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedMap"
+        "404":
+          description: Map not found
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +222,156 @@ components:
       required:
         - status
 
+    ExploreInput:
+      type: object
+      required: [topic]
+      properties:
+        topic:
+          type: string
+          description: The topic to explore
+
+    ExpandNodeInput:
+      type: object
+      required: [nodeId, nodeLabel, parentTopic]
+      properties:
+        nodeId:
+          type: string
+        nodeLabel:
+          type: string
+        parentTopic:
+          type: string
+        existingNodeLabels:
+          type: array
+          items:
+            type: string
+
+    LearningPathInput:
+      type: object
+      required: [topic]
+      properties:
+        topic:
+          type: string
+
+    SaveMapInput:
+      type: object
+      required: [title, graphData]
+      properties:
+        title:
+          type: string
+        rootTopic:
+          type: string
+        graphData:
+          type: object
+          description: JSON serialized graph (nodes + edges)
+          additionalProperties: true
+
+    TopicNode:
+      type: object
+      required: [id, label, description, x, y, level]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        x:
+          type: number
+        y:
+          type: number
+        level:
+          type: integer
+        category:
+          type: string
+
+    TopicEdge:
+      type: object
+      required: [id, source, target, label]
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+        target:
+          type: string
+        label:
+          type: string
+
+    TopicGraph:
+      type: object
+      required: [nodes, edges]
+      properties:
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopicNode"
+        edges:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopicEdge"
+
+    RandomTopic:
+      type: object
+      required: [topic, description]
+      properties:
+        topic:
+          type: string
+        description:
+          type: string
+
+    LearningPathStep:
+      type: object
+      required: [step, title, description, level]
+      properties:
+        step:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        level:
+          type: string
+        resources:
+          type: array
+          items:
+            type: string
+
+    LearningPath:
+      type: object
+      required: [topic, steps]
+      properties:
+        topic:
+          type: string
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/LearningPathStep"
+
+    SavedMap:
+      type: object
+      required: [id, title, createdAt, graphData]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        rootTopic:
+          type: ["string", "null"]
+        shareToken:
+          type: ["string", "null"]
+        graphData:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    ShareToken:
+      type: object
+      required: [token, url]
+      properties:
+        token:
+          type: string
+        url:
+          type: string

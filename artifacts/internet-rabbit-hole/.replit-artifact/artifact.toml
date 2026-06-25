@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Internet Rabbit Hole"
+version = "1.0.0"
+id = "artifacts/internet-rabbit-hole"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19665
+
+[services.development]
+run = "pnpm --filter @workspace/internet-rabbit-hole run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/internet-rabbit-hole", "run", "build" ]
+publicDir = "artifacts/internet-rabbit-hole/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19665"
+BASE_PATH = "/"
