@@ -16,9 +16,15 @@ export interface WikiSearchResult {
 /** Resolve the best-matching Wikipedia title for a free-text query. */
 export async function searchTitle(query: string): Promise<string> {
   const url = `${ACTION}?action=opensearch&search=${encodeURIComponent(query)}&limit=1&namespace=0&format=json&origin=*`;
-  const res = await fetch(url, { headers: { "User-Agent": UA } });
-  const data = (await res.json()) as [string, string[]];
-  return data[1]?.[0] ?? query;
+  try {
+    const res = await fetch(url, { headers: { "User-Agent": UA } });
+    const text = await res.text();
+    const data = JSON.parse(text) as [string, string[]];
+    return data[1]?.[0] ?? query;
+  } catch {
+    // Wikipedia rate limited or bad response — use query as-is
+    return query;
+  }
 }
 
 /** Get the summary for a single article via REST API. */
@@ -46,13 +52,17 @@ export async function searchRelated(topic: string, limit = 10): Promise<WikiSear
   const url =
     `${ACTION}?action=query&list=search&srsearch=${encodeURIComponent(topic)}` +
     `&srlimit=${limit}&srnamespace=0&srprop=snippet&format=json&origin=*`;
-  const res = await fetch(url, { headers: { "User-Agent": UA } });
-  if (!res.ok) return [];
-  const data = await res.json() as { query?: { search?: { title: string; snippet: string }[] } };
-  return (data.query?.search ?? []).map((r) => ({
-    title: r.title,
-    snippet: r.snippet.replace(/<[^>]+>/g, "").trim(),
-  }));
+  try {
+    const res = await fetch(url, { headers: { "User-Agent": UA } });
+    const text = await res.text();
+    const data = JSON.parse(text) as { query?: { search?: { title: string; snippet: string }[] } };
+    return (data.query?.search ?? []).map((r) => ({
+      title: r.title,
+      snippet: r.snippet.replace(/<[^>]+>/g, "").trim(),
+    }));
+  } catch {
+    return [];
+  }
 }
 
 /**
